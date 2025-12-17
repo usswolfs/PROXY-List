@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <div class="card-header bg-warning text-dark"><h4>آپلود عمومی</h4></div>
+    <div class="card-body">
+        {% if public_limit %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> محدودیت آپلود عمومی: {{ current_size|round(2) }} MB از {{ public_limit }} MB استفاده شده
+        </div>
+        {% endif %}
+
+        <form action="/upload_public" method="POST" id="publicUploadForm" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label for="public-file-input" class="form-label">انتخاب فایل‌ها (چندتایی - عمومی)</label>
+                <input id="public-file-input" type="file" name="files[]" class="form-control" multiple required onchange="previewImages(this, 'public-preview')">
+            </div>
+            <div id="public-preview" class="row"></div>
+            <button class="btn btn-warning w-100 mt-3" type="submit">آپلود عمومی</button>
+        </form>
+
+        <div id="publicProgress" class="upload-progress">
+            <div class="progress">
+                <div class="progress-bar progress-bar-striped progress-bar-animated bg-warning" role="progressbar"></div>
+            </div>
+            <div class="progress-info text-center"></div>
+        </div>
+
+        <hr>
+        <h5>فایل‌های عمومی ({{ files|length }})</h5>
+        <form class="search-form mb-4" action="/public">
+            <div class="input-group">
+                <input type="text" name="search" class="form-control" placeholder="جستجو..." value="{{ query }}">
+                <button class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
+            </div>
+        </form>
+        <ul class="list-group">
+            {% for f in files %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>{{ f.name }}</strong>
+                    <small> - {{ f.size_mb }} MB | {{ f.mtime }}</small>
+                </div>
+                <div>
+                    <a href="/files/{{ f.name }}" class="btn btn-sm btn-outline-primary">دانلود</a>
+                    {% if session.get('is_admin') and session.get('admin_view_auth') %}
+                        <a href="/admin/delete_public/{{ f.name }}" class="btn btn-sm btn-outline-danger ms-2" onclick="return confirm('حذف فایل عمومی؟');">حذف (ادمین)</a>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

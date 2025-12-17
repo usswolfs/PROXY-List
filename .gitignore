@@ -1,0 +1,7 @@
+__pycache__/
+logs/
+user_uploads/
+*.pyc
+*.log
+verify_frontend.py
+verification.png

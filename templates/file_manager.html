@@ -1,0 +1,569 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+.fm-toolbar { background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 20px; }
+.fm-item { transition: all 0.2s; cursor: pointer; border: 2px solid transparent; }
+.fm-item:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+.fm-item.selected { border-color: #007bff; background: #e7f3ff; }
+.fm-item.dragging { opacity: 0.5; }
+.fm-item.drag-over { border-color: #28a745; border-style: dashed; }
+.fm-folder { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+.fm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+.fm-actions { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
+.fm-actions .btn { margin: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+.breadcrumb-item a { color: #007bff; text-decoration: none; }
+</style>
+
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h4 class="mb-0">📁 مدیریت فایل‌های من</h4>
+    </div>
+    <div class="card-body">
+        <!-- Breadcrumb -->
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/dashboard/file_manager">🏠 خانه</a></li>
+                {% if current_folder %}
+                    {% set folders = current_folder.split('/') %}
+                    {% for folder in folders %}
+                        <li class="breadcrumb-item active">{{ folder }}</li>
+                    {% endfor %}
+                {% endif %}
+            </ol>
+        </nav>
+
+        <!-- Toolbar -->
+        <div class="fm-toolbar">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <button class="btn btn-success btn-sm" onclick="showCreateFolder()">
+                        <i class="fas fa-folder-plus"></i> پوشه جدید
+                    </button>
+                    <button class="btn btn-info btn-sm" onclick="showDateFilter()">
+                        <i class="fas fa-calendar"></i> فیلتر تاریخ
+                    </button>
+                    <button class="btn btn-warning btn-sm" onclick="selectAll()">
+                        <i class="fas fa-check-square"></i> انتخاب همه
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="deselectAll()">
+                        <i class="fas fa-times"></i> لغو
+                    </button>
+                </div>
+                <div class="col-md-4">
+                    <form class="search-form" action="/dashboard/file_manager">
+                        <div class="input-group">
+                            <input type="text" name="search" class="form-control" placeholder="جستجو..." value="{{ query }}">
+                            <input type="hidden" name="folder" value="{{ current_folder }}">
+                            <button class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
+                        </div>
+                    </form>
+                </div>
+                <div class="col-md-2 text-end">
+                    <a href="/dashboard" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-arrow-left"></i> بازگشت
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Grid -->
+        <div class="fm-grid" id="fileGrid">
+            {% if parent_folder is not none %}
+            <div class="fm-item p-3 rounded text-center" onclick="location.href='/dashboard/file_manager?folder={{ parent_folder }}'">
+                <i class="fas fa-level-up-alt fa-3x text-secondary mb-2"></i>
+                <div><strong>⬆️ بازگشت</strong></div>
+            </div>
+            {% endif %}
+
+            {% for item in items %}
+            <div class="fm-item p-3 rounded text-center {{ 'fm-folder' if item.type == 'folder' else 'bg-light' }}"
+                 data-path="{{ item.path }}"
+                 data-type="{{ item.type }}"
+                 onclick="handleItemClick(event, this)"
+                 draggable="true"
+                 ondragstart="dragStart(event, this)"
+                 ondragover="dragOver(event, this)"
+                 ondragleave="dragLeave(this)"
+                 ondrop="drop(event, this)">
+
+                <div class="dropdown position-absolute top-0 end-0">
+                    <button class="btn btn-sm btn-light bg-transparent border-0" type="button" data-bs-toggle="dropdown" onclick="event.stopPropagation();">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="renameItem('{{ item.path }}')">تغییر نام</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="copyItem('{{ item.path }}')">کپی</a></li>
+                    </ul>
+                </div>
+
+                {% if item.type == 'folder' %}
+                    <i class="fas fa-folder fa-3x mb-2"></i>
+                    <div><strong>{{ item.truncated_name }}</strong></div>
+                    <small>📁 پوشه</small>
+                {% else %}
+                    {% if item.is_image %}
+                        <img src="/user_files/{{ username }}/{{ item.path }}"
+                             style="width:100%; height:100px; object-fit:cover; border-radius:5px;"
+                             onerror="this.outerHTML='<i class=\'fas fa-image fa-3x text-primary mb-2\'></i>'">
+                    {% else %}
+                        <i class="{{ item.icon }} fa-3x mb-2"></i>
+                    {% endif %}
+                    <div><strong title="{{ item.name }}">{{ item.truncated_name }}</strong></div>
+                    <small>{{ item.size_mb }} MB</small>
+                {% endif %}
+
+                <input type="checkbox" class="fm-checkbox d-none" value="{{ item.path }}" data-type="{{ item.type }}">
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Floating Actions -->
+<div class="fm-actions d-none" id="floatingActions">
+    <button class="btn btn-primary" onclick="showMoveDialog()">
+        <i class="fas fa-arrows-alt"></i> انتقال
+    </button>
+    <button class="btn btn-success" onclick="restoreSelected()">
+        <i class="fas fa-undo"></i> بازگردانی
+    </button>
+    <button class="btn btn-danger" onclick="deleteSelected()">
+        <i class="fas fa-trash"></i> حذف
+    </button>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="previewTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" onclick="stopPreview()"></button>
+            </div>
+            <div class="modal-body text-center" id="previewBody">
+                <!-- Preview content is injected here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Modals -->
+<div class="modal fade" id="createFolderModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">ایجاد پوشه جدید</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="newFolderName" class="form-control" placeholder="نام پوشه">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-success" onclick="createFolder()">ایجاد</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="dateFilterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">فیلتر بر اساس تاریخ</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label>از تاریخ:</label>
+                    <input type="date" id="startDate" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label>تا تاریخ:</label>
+                    <input type="date" id="endDate" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label>نوع فایل:</label>
+                    <div>
+                        <input type="checkbox" id="filterImage" value="image"> 📷 عکس
+                        <input type="checkbox" id="filterVideo" value="video" class="ms-3"> 🎥 ویدیو
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label>پوشه مقصد:</label>
+                    <input type="text" id="filterDestination" class="form-control" placeholder="خالی = ریشه">
+                </div>
+                <div class="mb-3">
+                    <label>عملیات:</label>
+                    <select id="filterAction" class="form-select">
+                        <option value="move">انتقال</option>
+                        <option value="copy">کپی</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-primary" onclick="applyDateFilter()">اعمال</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Move Modal -->
+<div class="modal fade" id="moveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">انتقال آیتم‌ها</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>انتخاب مقصد:</p>
+                <select id="moveDestination" class="form-select"></select>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">انصراف</button>
+                <button type="button" class="btn btn-primary" onclick="executeMove()">انتقال</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let selectedItems = new Set();
+
+function handleItemClick(event, element) {
+    const type = element.dataset.type;
+    const path = element.dataset.path;
+
+    if (event.ctrlKey || event.metaKey) {
+        element.classList.toggle('selected');
+        const checkbox = element.querySelector('.fm-checkbox');
+        checkbox.checked = !checkbox.checked;
+
+        if (checkbox.checked) {
+            selectedItems.add(path);
+        } else {
+            selectedItems.delete(path);
+        }
+        updateFloatingActions();
+    } else if (type === 'folder') {
+        location.href = `/dashboard/file_manager?folder=${encodeURIComponent(path)}`;
+    } else {
+        previewFile(path);
+    }
+}
+
+function previewFile(path) {
+    const previewModal = new bootstrap.Modal(document.getElementById('previewModal'));
+    const previewTitle = document.getElementById('previewTitle');
+    const previewBody = document.getElementById('previewBody');
+    const ext = path.split('.').pop().toLowerCase();
+    const url = `/user_files/{{ username }}/${encodeURIComponent(path)}`;
+
+    previewTitle.textContent = path.split('/').pop();
+    previewBody.innerHTML = ''; // Clear previous content
+
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+        previewBody.innerHTML = `<img src="${url}" class="img-fluid" style="max-height: 80vh;">`;
+    } else if (['mp4', 'webm', 'mov'].includes(ext)) {
+        previewBody.innerHTML = `<video controls autoplay class="img-fluid" style="max-height: 80vh;"><source src="${url}" type="video/${ext}"></video>`;
+    } else if (['mp3', 'wav', 'ogg'].includes(ext)) {
+        previewBody.innerHTML = `<audio controls autoplay><source src="${url}" type="audio/${ext}"></audio>`;
+    } else {
+        // Fallback for other files - maybe an icon and a download link
+        previewBody.innerHTML = `<p>پیش‌نمایش برای این فایل در دسترس نیست.</p><a href="${url}" class="btn btn-primary" download>دانلود فایل</a>`;
+    }
+
+    previewModal.show();
+}
+
+function stopPreview() {
+    // Stop video/audio playback when modal is closed
+    const previewBody = document.getElementById('previewBody');
+    const media = previewBody.querySelector('video, audio');
+    if (media) {
+        media.pause();
+        media.currentTime = 0;
+    }
+}
+
+function dragStart(event, element) {
+    event.dataTransfer.setData('text/plain', element.dataset.path);
+    // If the dragged item is not selected, select it exclusively
+    if (!selectedItems.has(element.dataset.path)) {
+        deselectAll();
+        element.classList.add('selected');
+        selectedItems.add(element.dataset.path);
+        updateFloatingActions();
+    }
+    // Add a class to show what's being dragged
+    setTimeout(() => {
+        document.querySelectorAll('.fm-item.selected').forEach(el => el.classList.add('dragging'));
+    }, 0);
+}
+
+
+function dragOver(event, element) {
+    if (element.dataset.type === 'folder') {
+        event.preventDefault(); // Allow drop
+        element.classList.add('drag-over');
+    }
+}
+
+function dragLeave(element) {
+    element.classList.remove('drag-over');
+}
+
+function drop(event, element) {
+    event.preventDefault();
+    element.classList.remove('drag-over');
+    document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+
+    if (element.dataset.type !== 'folder') return;
+    const destFolder = element.dataset.path;
+
+    // Check if dropping a folder on itself or its child (not implemented, but good to have)
+    for (let itemPath of selectedItems) {
+        if (destFolder.startsWith(itemPath + '/')) {
+            alert('Cannot move a folder into itself.');
+            return;
+        }
+    }
+
+    const formData = new FormData();
+    selectedItems.forEach(path => formData.append('files[]', path));
+    formData.append('destination', destFolder);
+
+    fetch('/dashboard/move_files', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.errors && data.errors.length > 0) {
+             alert(`✅ Moved: ${data.moved.length}\n❌ Errors: ${data.errors.join(', ')}`);
+        }
+        location.reload();
+    });
+}
+
+function selectAll() {
+    document.querySelectorAll('.fm-item').forEach(item => {
+        if (item.dataset.path) {
+            item.classList.add('selected');
+            const checkbox = item.querySelector('.fm-checkbox');
+            if (checkbox) {
+                checkbox.checked = true;
+                selectedItems.add(item.dataset.path);
+            }
+        }
+    });
+    updateFloatingActions();
+}
+
+function deselectAll() {
+    document.querySelectorAll('.fm-item').forEach(item => {
+        item.classList.remove('selected');
+        const checkbox = item.querySelector('.fm-checkbox');
+        if (checkbox) checkbox.checked = false;
+    });
+    selectedItems.clear();
+    updateFloatingActions();
+}
+
+function updateFloatingActions() {
+    const actions = document.getElementById('floatingActions');
+    if (selectedItems.size > 0) {
+        actions.classList.remove('d-none');
+    } else {
+        actions.classList.add('d-none');
+    }
+}
+
+function showCreateFolder() {
+    new bootstrap.Modal(document.getElementById('createFolderModal')).show();
+}
+
+function showDateFilter() {
+    new bootstrap.Modal(document.getElementById('dateFilterModal')).show();
+}
+
+function createFolder() {
+    const name = document.getElementById('newFolderName').value.trim();
+    if (!name) return alert('نام پوشه را وارد کنید');
+
+    const formData = new FormData();
+    formData.append('folder_name', name);
+    formData.append('current_folder', '{{ current_folder }}');
+
+    fetch('/dashboard/create_folder', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.error || 'خطا در ایجاد پوشه');
+        }
+    });
+}
+
+function showMoveDialog() {
+    fetch('/dashboard/get_folder_tree')
+        .then(response => response.json())
+        .then(tree => {
+            const select = document.getElementById('moveDestination');
+            select.innerHTML = '<option value="">-- ریشه --</option>'; // Root directory
+
+            function addOptions(folders, level = 0) {
+                folders.forEach(folder => {
+                    const option = document.createElement('option');
+                    option.value = folder.path;
+                    option.textContent = '  '.repeat(level) + '📁 ' + folder.name;
+                    select.appendChild(option);
+                    if (folder.children && folder.children.length > 0) {
+                        addOptions(folder.children, level + 1);
+                    }
+                });
+            }
+
+            addOptions(tree);
+            new bootstrap.Modal(document.getElementById('moveModal')).show();
+        })
+        .catch(error => {
+            console.error('Error fetching folder tree:', error);
+            alert('خطا در بارگیری لیست پوشه‌ها.');
+        });
+}
+
+function executeMove() {
+    const dest = document.getElementById('moveDestination').value;
+    const formData = new FormData();
+    selectedItems.forEach(path => formData.append('files[]', path));
+    formData.append('destination', dest);
+
+    fetch('/dashboard/move_files', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(`✅ انتقال: ${data.moved.length}\n❌ خطا: ${data.errors.length}`);
+        location.reload();
+    });
+}
+
+function restoreSelected() {
+    if (!confirm(`${selectedItems.size} فایل به ریشه منتقل شود؟`)) return;
+
+    const formData = new FormData();
+    selectedItems.forEach(path => formData.append('files[]', path));
+
+    fetch('/dashboard/restore_files', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(`✅ بازگردانی: ${data.restored.length}\n❌ خطا: ${data.errors.length}`);
+        location.reload();
+    });
+}
+
+function deleteSelected() {
+    if (!confirm(`⚠️ ${selectedItems.size} مورد حذف شود؟`)) return;
+
+    const formData = new FormData();
+    selectedItems.forEach(path => formData.append('files[]', path));
+
+    fetch('/dashboard/delete_files', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(`✅ حذف شد: ${data.deleted.length}\n❌ خطا: ${data.errors.length}`);
+        location.reload();
+    });
+}
+
+function applyDateFilter() {
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    const dest = document.getElementById('filterDestination').value;
+    const action = document.getElementById('filterAction').value;
+
+    if (!startDate || !endDate) return alert('تاریخ را وارد کنید');
+
+    const formData = new FormData();
+    formData.append('start_date', startDate);
+    formData.append('end_date', endDate);
+    formData.append('destination', dest);
+    formData.append('action', action);
+
+    if (document.getElementById('filterImage').checked) formData.append('file_types[]', 'image');
+    if (document.getElementById('filterVideo').checked) formData.append('file_types[]', 'video');
+
+    fetch('/dashboard/filter_by_date', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        alert(`✅ پردازش: ${data.count} فایل\n❌ خطا: ${data.errors.length}`);
+        location.reload();
+    });
+}
+
+function renameItem(path) {
+    event.stopPropagation();
+    const newName = prompt('نام جدید را وارد کنید:', path.split('/').pop());
+    if (!newName) return;
+
+    const formData = new FormData();
+    formData.append('path', path);
+    formData.append('new_name', newName);
+
+    fetch('/dashboard/rename_item', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('خطا: ' + data.error);
+        }
+    });
+}
+
+function copyItem(path) {
+    event.stopPropagation();
+    const dest = prompt('پوشه مقصد برای کپی (خالی = ریشه):', '');
+    if (dest === null) return;
+
+    const formData = new FormData();
+    formData.append('path', path);
+    formData.append('destination', dest);
+
+    fetch('/dashboard/copy_item', {
+        method: 'POST',
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            alert('آیتم با موفقیت کپی شد!');
+            location.reload();
+        } else {
+            alert('خطا: ' + data.error);
+        }
+    });
+}
+</script>
+{% endblock %}

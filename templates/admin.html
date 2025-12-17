@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header bg-danger text-white"><h4>لیست کاربران</h4></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead><tr><th>کاربر</th><th>تعداد فایل</th><th>حجم (MB)</th><th>سقف (MB)</th><th>عملیات</th></tr></thead>
+                        <tbody>
+                            {% for u in user_list %}
+                            <tr>
+                                <td><strong>{{ u.name }}</strong></td>
+                                <td>{{ u.count }}</td>
+                                <td>{{ u.size_mb }}</td>
+                                <td>{{ u.quota if u.quota else 'نامحدود' }}</td>
+                                <td><a href="/admin/user/{{ u.name }}" class="btn btn-sm btn-info">مدیریت فایل‌ها</a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white"><h4>فایل‌های عمومی</h4></div>
+            <div class="card-body">
+                <ul class="list-group">
+                    {% for f in public_files %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ f.name }}</strong>
+                            <small> - {{ f.size_mb }} MB | {{ f.mtime }}</small>
+                        </div>
+                        <div>
+                            <a href="/files/{{ f.name }}" class="btn btn-sm btn-outline-primary">دانلود</a>
+                            <a href="/admin/delete_public/{{ f.name }}" class="btn btn-sm btn-outline-danger ms-2" onclick="return confirm('حذف فایل عمومی؟');">حذف</a>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white"><h5>اطلاعات دیسک</h5></div>
+            <div class="card-body">
+                <p>کل فضا: {{ disk.total_mb }} MB</p>
+                <p>استفاده شده: {{ disk.used_mb }} MB</p>
+                <p>فضای آزاد: {{ disk.free_mb }} MB</p>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark"><h5>تنظیم سقف کاربر</h5></div>
+            <div class="card-body">
+                <form method="POST" action="/admin/set_quota">
+                    <div class="mb-3">
+                        <label class="form-label">انتخاب کاربر</label>
+                        <select name="username" class="form-select" required>
+                            {% for u in user_list %}
+                                <option value="{{ u.name }}">{{ u.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">سقف جدید (MB)</label>
+                        <input type="number" name="quota" class="form-control" min="0" placeholder="خالی برای حذف سقف">
+                    </div>
+                    <button class="btn btn-warning w-100">تنظیم سقف</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-secondary text-white"><h5>لاگ عملیات اخیر</h5></div>
+            <div class="card-body">
+                <pre class="bg-light p-3" style="max-height: 200px; overflow-y: auto; font-size: 0.85em;">{{ logs }}</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
