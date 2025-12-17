@@ -684,7 +684,7 @@ def admin_view_user(username):
         return redirect('/admin')
 
     path = os.path.join(app.config.get('user_path'), username)
-    all_files = get_files_with_details(path)
+    all_files = get_user_items_recursive(path)
     query = request.args.get('search', '')
     files = search_files(all_files, query)
     log_admin_action(f'Viewed files of user {username}')
@@ -694,7 +694,7 @@ def admin_view_user(username):
     return render_template('admin_view_user.html', username=username, files=files, usage=usage, quota=quota)
 
 
-@app.route('/admin/delete_user_file/<username>/<path:filename>')
+@app.route('/admin/delete_user_file/<username>/<path:filename>', methods=['POST'])
 def admin_delete_user_file(username, filename):
     if not session.get('is_admin'):
         abort(403)
@@ -713,7 +713,7 @@ def admin_delete_user_file(username, filename):
     return redirect(f'/admin/user/{username}')
 
 
-@app.route('/admin/delete_public/<path:filename>')
+@app.route('/admin/delete_public/<path:filename>', methods=['POST'])
 def admin_delete_public(filename):
     if not session.get('is_admin'):
         abort(403)
@@ -804,6 +804,8 @@ def file_manager():
         abort(403)
 
     username = session['username']
+    usage = get_user_usage_mb(username)
+    quota = QUOTAS.get(username)
     user_path = os.path.join(app.config.get('user_path'), username)
     current_folder = request.args.get('folder', '')
     query = request.args.get('search', '')
@@ -820,9 +822,9 @@ def file_manager():
         for root, dirs, files in os.walk(user_path):
             # Add directories that match
             for d in dirs:
-                if query.lower() in d.lower():
-                    item_path = os.path.join(root, d)
-                    relative_path = os.path.relpath(item_path, user_path)
+                item_path = os.path.join(root, d)
+                relative_path = os.path.relpath(item_path, user_path)
+                if query.lower() in relative_path.lower():
                     items.append({
                         'type': 'folder',
                         'name': d,
@@ -831,9 +833,9 @@ def file_manager():
                     })
             # Add files that match
             for f in files:
-                if query.lower() in f.lower():
-                    item_path = os.path.join(root, f)
-                    relative_path = os.path.relpath(item_path, user_path)
+                item_path = os.path.join(root, f)
+                relative_path = os.path.relpath(item_path, user_path)
+                if query.lower() in relative_path.lower():
                     try:
                         size = os.path.getsize(item_path) / (1024 * 1024)
                         mtime = os.path.getmtime(item_path)
@@ -897,7 +899,9 @@ def file_manager():
         current_folder=current_folder,
         parent_folder=parent_folder,
         username=username,
-        query=query
+        query=query,
+        usage=usage,
+        quota=quota
     )
 
 

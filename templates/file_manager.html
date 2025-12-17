@@ -32,10 +32,20 @@
             </ol>
         </nav>
 
+        <div class="alert alert-info">
+            <strong>حجم مصرفی: {{ usage|round(2) }} MB</strong>
+            {% if quota %}
+                / <span class="badge bg-secondary">{{ quota }} MB سقف</span>
+            {% endif %}
+        </div>
+
         <!-- Toolbar -->
         <div class="fm-toolbar">
             <div class="row align-items-center">
                 <div class="col-md-6">
+                    <button class="btn btn-primary btn-sm" onclick="showUploadModal()">
+                        <i class="fas fa-upload"></i> آپلود
+                    </button>
                     <button class="btn btn-success btn-sm" onclick="showCreateFolder()">
                         <i class="fas fa-folder-plus"></i> پوشه جدید
                     </button>
@@ -149,6 +159,35 @@
 
 
 <!-- Modals -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">آپلود فایل</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form action="/upload_user" method="POST" id="userUploadForm" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="user-file-input" class="form-label">انتخاب فایل‌ها</label>
+                        <input id="user-file-input" type="file" name="files[]" class="form-control" multiple required onchange="previewImages(this, 'user-preview')">
+                    </div>
+                    <div id="user-preview" class="row"></div>
+                    <button class="btn btn-primary w-100 mt-3" type="submit">آپلود</button>
+                </form>
+
+                <div id="userProgress" class="upload-progress">
+                    <div class="progress">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar"></div>
+                    </div>
+                    <div class="progress-info text-center"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
 <div class="modal fade" id="createFolderModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -253,6 +292,10 @@ function handleItemClick(event, element) {
     } else {
         previewFile(path);
     }
+}
+
+function showUploadModal() {
+    new bootstrap.Modal(document.getElementById('uploadModal')).show();
 }
 
 function previewFile(path) {

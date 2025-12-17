@@ -24,14 +24,16 @@
             <div class="col-md-4 mb-3">
                 <div class="file-item border rounded p-3 text-center bg-light">
                     <i class="fas fa-file-archive fa-3x text-danger mb-2"></i>
-                    <div><strong>{{ f.name }}</strong></div>
+                    <div><strong>{{ f.path }}</strong></div>
                     <small>حجم: {{ f.size_mb }} MB | تاریخ: {{ f.mtime }}</small>
-                    {% if f.name.split('.')[-1].lower() in ['jpg', 'png', 'gif', 'jpeg', 'webp'] %}
-                        <img src="/user_files/{{ username }}/{{ f.name }}" class="preview-img mt-2" alt="پیش‌نمایش">
+                    {% if f.path.split('.')[-1].lower() in ['jpg', 'png', 'gif', 'jpeg', 'webp'] %}
+                        <img src="/user_files/{{ username }}/{{ f.path }}" class="preview-img mt-2" alt="پیش‌نمایش">
                     {% endif %}
-                    <div class="mt-2">
-                        <a href="/user_files/{{ username }}/{{ f.name }}" class="btn btn-sm btn-danger">دانلود</a>
-                        <a href="/admin/delete_user_file/{{ username }}/{{ f.name }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('حذف شود؟');">حذف</a>
+                    <div class="mt-2 d-flex justify-content-center">
+                        <a href="/user_files/{{ username }}/{{ f.path }}" class="btn btn-sm btn-primary">دانلود</a>
+                        <form action="/admin/delete_user_file/{{ username }}/{{ f.path }}" method="POST" class="ms-2">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('حذف شود؟');">حذف</button>
+                        </form>
                     </div>
                 </div>
             </div>
