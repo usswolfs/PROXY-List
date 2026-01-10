@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white"><h4>انتخاب هارد و مسیر ذخیره‌سازی</h4></div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="action" value="set_paths">
+                    <h5 class="mb-3">هارد فایل‌های عمومی</h5>
+                    <div class="mb-3">
+                        <label class="form-label">انتخاب درایو</label>
+                        <select name="upload_drive" class="form-select" required>
+                            {% for d in drives %}
+                            <option value="{{ d.mountpoint }}" {% if app.config.upload_path.startswith(d.mountpoint) %}selected{% endif %}>
+                                {{ d.mountpoint }} - {{ d.free_gb }} GB آزاد از {{ d.total_gb }} GB ({{ d.fstype }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">نام پوشه</label>
+                        <input type="text" name="upload_folder" class="form-control" value="uploads" required>
+                    </div>
+                    <hr>
+                    <h5 class="mb-3">هارد فایل‌های کاربران</h5>
+                    <div class="mb-3">
+                        <label class="form-label">انتخاب درایو</label>
+                        <select name="user_drive" class="form-select" required>
+                            {% for d in drives %}
+                            <option value="{{ d.mountpoint }}" {% if app.config.user_path.startswith(d.mountpoint) %}selected{% endif %}>
+                                {{ d.mountpoint }} - {{ d.free_gb }} GB آزاد از {{ d.total_gb }} GB ({{ d.fstype }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">نام پوشه</label>
+                        <input type="text" name="user_folder" class="form-control" value="user_uploads" required>
+                    </div>
+                    <button class="btn btn-primary w-100">ذخیره تنظیمات</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark"><h4>محدودیت آپلود عمومی</h4></div>
+            <div class="card-body">
+                <form method="POST">
+                    <input type="hidden" name="action" value="set_public_limit">
+                    <div class="mb-3">
+                        <label class="form-label">حداکثر حجم کل فایل‌های عمومی (MB)</label>
+                        <input type="number" name="public_limit" class="form-control" value="{{ app.config.public_limit_mb if app.config.public_limit_mb else '' }}" placeholder="خالی برای نامحدود">
+                        <small class="text-muted">برای حذف محدودیت، خالی بگذارید</small>
+                    </div>
+                    <button class="btn btn-warning w-100">تنظیم محدودیت</button>
+                </form>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header bg-info text-white"><h4>مسیرهای فعلی</h4></div>
+            <div class="card-body">
+                <p><strong>فایل‌های عمومی:</strong><br>{{ app.config.upload_path }}</p>
+                <p><strong>فایل‌های کاربران:</strong><br>{{ app.config.user_path }}</p>
+                <p><strong>محدودیت عمومی:</strong><br>
+                    {% if app.config.public_limit_mb %}
+                        {{ app.config.public_limit_mb }} MB
+                    {% else %}
+                        نامحدود
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+<a href="/admin" class="btn btn-secondary">بازگشت به پنل ادمین</a>
+{% endblock %}

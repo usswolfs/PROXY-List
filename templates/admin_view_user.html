@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+    <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+        <h4>فایل‌های کاربر: {{ username }}</h4>
+        <a href="/admin" class="btn btn-light">برگشت به پنل</a>
+    </div>
+    <div class="card-body">
+        <div class="mb-3"><strong>مصرف: {{ usage }} MB {% if quota %} / سقف: {{ quota }} MB {% endif %}</strong></div>
+        <form method="POST" action="/admin/set_quota_individual/{{ username }}" class="mb-3">
+            <div class="input-group">
+                <input type="number" name="quota" class="form-control" placeholder="سقف جدید به MB (خالی برای حذف سقف)">
+                <button class="btn btn-outline-warning">تنظیم سقف</button>
+            </div>
+        </form>
+        <form class="search-form mb-4" action="/admin/user/{{ username }}">
+            <div class="input-group">
+                <input type="text" name="search" class="form-control" placeholder="جستجو فایل..." value="{{ request.args.get('search', '') }}">
+                <button class="btn btn-outline-secondary" type="submit"><i class="fas fa-search"></i></button>
+            </div>
+        </form>
+        <div class="row">
+            {% for f in files %}
+            <div class="col-md-4 mb-3">
+                <div class="file-item border rounded p-3 text-center bg-light">
+                    <i class="fas fa-file-archive fa-3x text-danger mb-2"></i>
+                    <div><strong>{{ f.path }}</strong></div>
+                    <small>حجم: {{ f.size_mb }} MB | تاریخ: {{ f.mtime }}</small>
+                    {% if f.path.split('.')[-1].lower() in ['jpg', 'png', 'gif', 'jpeg', 'webp'] %}
+                        <img src="/user_files/{{ username }}/{{ f.path }}" class="preview-img mt-2" alt="پیش‌نمایش">
+                    {% endif %}
+                    <div class="mt-2 d-flex justify-content-center">
+                        <a href="/user_files/{{ username }}/{{ f.path }}" class="btn btn-sm btn-primary">دانلود</a>
+                        <form action="/admin/delete_user_file/{{ username }}/{{ f.path }}" method="POST" class="ms-2">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('حذف شود؟');">حذف</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}
